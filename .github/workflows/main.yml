@@ -1,4 +1,4 @@
-name :  Build test Deploy
+name: Build Test Deploy
 
 on:
   workflow_dispatch:
@@ -8,18 +8,83 @@ on:
 
 env:
   DEPLOY_ENV: production
-  
+
 jobs:
   build:
-    name: Build 
+    name: Build et dépendance
     runs-on: ubuntu-24.04
+    env:
+      MAVEN_OPTS: "-Dmaven.repo.local=${{ github.workspace }}/.m2/repository"
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.1.0
-      - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/checkout@v4
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
+
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
       - name: Build Maven sans les tests
         run: mvn clean package -DskipTests
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: helloworld-${{ env.DEPLOY_ENV }}
+          path: target/helloworld-1.0-SNAPSHOT.jar
+
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    needs: build
+    env:
+      MAVEN_OPTS: "-Dmaven.repo.local=${{ github.workspace }}/.m2/repository"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Afficher DEPLOY_ENV
+        run: 'echo "Environnement cible : ${{ env.DEPLOY_ENV }}"'
+
+      - name: Exécuter les tests unitaires
+        run: mvn test
+
+  deploy:
+    name: deploy
+    runs-on: ubuntu-24.04
+    needs: [build, test]
+
+    steps:
+      - name: Télécharger l'artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: helloworld-${{ env.DEPLOY_ENV }}
+
+      - name: Simuler le déploiement
+        run: echo "Déploiement de helloworld vers l'environnement ${{
+env.DEPLOY_ENV }}"
