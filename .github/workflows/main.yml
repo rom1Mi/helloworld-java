@@ -86,5 +86,4 @@ jobs:
           name: helloworld-${{ env.DEPLOY_ENV }}
 
       - name: Simuler le déploiement
-        run: echo "Déploiement de helloworld vers l'environnement ${{
-env.DEPLOY_ENV }}"
+        run: echo "Déploiement de helloworld vers l'environnement ${{env.DEPLOY_ENV }}"
